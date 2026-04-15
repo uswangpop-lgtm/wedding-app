@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💑 โปรแกรมบันทึกรับ-จ่าย งานแต่ง</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root { --red:#8B0000; --gold:#B8860B; --light-red:#FFF5F5; }
+* { font-family: 'Segoe UI', Tahoma, 'TH Sarabun New', sans-serif; }
+body { background:#FFF5F5; min-height:100vh; }
+
+/* HEADER */
+.app-header { background:linear-gradient(135deg,#6B0000,#A0272A,#6B0000); color:white; padding:16px 20px; box-shadow:0 4px 15px rgba(0,0,0,.3); }
+.app-header h1 { font-size:1.3rem; margin:0; }
+.wedding-names { font-size:1.1rem; color:#FFD700; font-weight:bold; }
+.wedding-sub { font-size:.85rem; opacity:.85; }
+
+/* SUMMARY BAR */
+.summary-bar { background:white; padding:12px 16px; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+.s-card { border-radius:12px; padding:12px 10px; text-align:center; color:white; }
+.s-card .amt { font-size:1.2rem; font-weight:bold; line-height:1.2; }
+.s-card .lbl { font-size:.72rem; opacity:.9; }
+.c-inc { background:linear-gradient(135deg,#1a7a43,#27ae60); }
+.c-exp { background:linear-gradient(135deg,#a93226,#e74c3c); }
+.c-net { background:linear-gradient(135deg,#1a6fa0,#2980b9); }
+.c-gst { background:linear-gradient(135deg,#6c3483,#8e44ad); }
+
+/* NAV TABS */
+.nav-wrap { background:#6B0000; padding:0 12px; overflow-x:auto; display:flex; -webkit-overflow-scrolling:touch; }
+.nav-wrap .nav-link { color:rgba(255,255,255,.65); border:none; border-bottom:3px solid transparent; padding:11px 14px; white-space:nowrap; border-radius:0; font-size:.875rem; }
+.nav-wrap .nav-link.active { color:#FFD700; border-bottom-color:#FFD700; background:transparent; }
+.nav-wrap .nav-link:hover { color:white; background:rgba(255,255,255,.1); }
+
+/* CARDS */
+.form-card { background:white; border-radius:12px; padding:18px; margin-bottom:16px; box-shadow:0 2px 10px rgba(0,0,0,.07); border-left:4px solid var(--red); }
+.form-card h5 { color:var(--red); font-weight:bold; margin-bottom:14px; font-size:1rem; }
+.table-card { background:white; border-radius:12px; padding:18px; box-shadow:0 2px 10px rgba(0,0,0,.07); }
+
+/* TABLE */
+.table thead th { background:var(--red); color:white; border:none; font-weight:500; font-size:.82rem; }
+.table td { font-size:.82rem; vertical-align:middle; }
+.table tbody tr:hover { background:#FFF0F0; }
+
+/* BUTTONS */
+.btn-add { background:linear-gradient(135deg,#7B0000,#C0392B); color:white; border:none; border-radius:8px; font-weight:bold; }
+.btn-add:hover { background:linear-gradient(135deg,#C0392B,#E74C3C); color:white; }
+.btn-edit { color:#2471a3; background:none; border:none; padding:2px 5px; font-size:.9rem; }
+.btn-delete { color:#c0392b; background:none; border:none; padding:2px 5px; font-size:.9rem; }
+.btn-excel { background:linear-gradient(135deg,#1e6e2e,#27ae60); color:white; border:none; border-radius:8px; font-weight:bold; width:100%; padding:12px 8px; }
+.btn-pdf { background:linear-gradient(135deg,#922b21,#e74c3c); color:white; border:none; border-radius:8px; font-weight:bold; width:100%; padding:12px 8px; }
+.btn-backup { background:linear-gradient(135deg,#1a5276,#2980b9); color:white; border:none; border-radius:8px; font-weight:bold; width:100%; padding:12px 8px; }
+.btn-restore { background:linear-gradient(135deg,#515a5a,#717d7e); color:white; border:none; border-radius:8px; font-weight:bold; width:100%; padding:12px 8px; cursor:pointer; }
+
+/* MISC */
+.search-box { position:relative; }
+.search-box .bi-search { position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#aaa; font-size:.8rem; }
+.search-box input { padding-left:30px; }
+.empty-state { text-align:center; padding:30px; color:#bbb; }
+.empty-state i { font-size:2.5rem; display:block; margin-bottom:8px; }
+.toast-container { position:fixed; top:70px; right:14px; z-index:9999; }
+.money-green { color:#1e8449; font-weight:bold; }
+.money-red { color:#a93226; font-weight:bold; }
+.money-purple { color:#6c3483; font-weight:bold; }
+
+/* PROGRESS BAR summary */
+.pbar-wrap { margin-bottom:10px; }
+.pbar-wrap .pbar-label { display:flex; justify-content:space-between; font-size:.8rem; margin-bottom:3px; }
+
+/* MOBILE */
+@media(max-width:576px){
+  .app-header h1{font-size:1.1rem;}
+  .s-card .amt{font-size:1rem;}
+  .table td,.table th{font-size:.75rem;padding:5px 4px;}
+  .container-fluid{padding:10px 8px;}
+  .btn-excel,.btn-pdf,.btn-backup,.btn-restore{font-size:.8rem;padding:10px 6px;}
+}
+
+/* PRINT */
+@media print{
+  .no-print{display:none!important;}
+  .print-only{display:block!important;}
+  body{background:white!important;}
+  .app-header{background:#6B0000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .table thead th{background:#6B0000!important;color:white!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .table-card{box-shadow:none!important;border:1px solid #ddd;margin-bottom:20px;}
+  .page-break{page-break-before:always;}
+}
+.print-only{display:none;}
+</style>
+</head>
+<body>
+
+<!-- ===== SETTINGS MODAL ===== -->
+<div class="modal fade" id="settingsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:var(--red);color:white;">
+        <h5 class="modal-title"><i class="bi bi-gear"></i> ตั้งค่างานแต่ง</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label fw-bold">ชื่อเจ้าบ่าว</label>
+          <input type="text" class="form-control" id="set-groom" placeholder="ชื่อเจ้าบ่าว"></div>
+        <div class="mb-3"><label class="form-label fw-bold">ชื่อเจ้าสาว</label>
+          <input type="text" class="form-control" id="set-bride" placeholder="ชื่อเจ้าสาว"></div>
+        <div class="mb-3"><label class="form-label fw-bold">วันแต่งงาน</label>
+          <input type="date" class="form-control" id="set-date"></div>
+        <div class="mb-3"><label class="form-label fw-bold">สถานที่จัดงาน</label>
+          <input type="text" class="form-control" id="set-venue" placeholder="ชื่อสถานที่"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-add px-4" onclick="saveSettings()"><i class="bi bi-check-lg"></i> บันทึก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DELETE CONFIRM MODAL ===== -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ยืนยันการลบ</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body small">ต้องการลบรายการนี้ใช่ไหม? ไม่สามารถกู้คืนได้</div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-danger btn-sm" id="confirmDeleteBtn"><i class="bi bi-trash"></i> ลบ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div class="toast-container">
+  <div id="appToast" class="toast align-items-center text-white border-0 bg-success" role="alert">
+    <div class="d-flex">
+      <div class="toast-body" id="toastMsg">บันทึกสำเร็จ</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== APP HEADER ===== -->
+<div class="app-header no-print">
+  <div class="d-flex justify-content-between align-items-start">
+    <div>
+      <h1><i class="bi bi-heart-fill text-warning"></i> โปรแกรมบันทึกรับ-จ่าย งานแต่ง</h1>
+      <div class="wedding-names" id="header-names">💑 เจ้าบ่าว &amp; เจ้าสาว</div>
+      <div class="wedding-sub" id="header-sub"></div>
+    </div>
+    <button class="btn btn-sm btn-outline-light mt-1" onclick="openSettings()" title="ตั้งค่า">
+      <i class="bi bi-gear-fill"></i> ตั้งค่า
+    </button>
+  </div>
+</div>
+
+<!-- ===== PRINT HEADER ===== -->
+<div class="print-only" style="text-align:center;margin-bottom:16px;">
+  <h2 style="color:#6B0000;margin:0;">รายงานบันทึกรับ-จ่าย งานแต่ง</h2>
+  <p id="print-names" style="font-size:1.2rem;color:#B8860B;margin:4px 0;"></p>
+  <p id="print-sub" style="margin:0;font-size:.9rem;color:#555;"></p>
+  <hr style="border-color:#6B0000;margin:10px 0;">
+</div>
+
+<!-- ===== SUMMARY BAR ===== -->
+<div class="summary-bar no-print">
+  <div class="row g-2">
+    <div class="col-6 col-md-3"><div class="s-card c-inc">
+      <div class="lbl"><i class="bi bi-arrow-up-circle"></i> รายรับทั้งหมด</div>
+      <div class="amt" id="sum-income">฿0</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="s-card c-exp">
+      <div class="lbl"><i class="bi bi-arrow-down-circle"></i> รายจ่ายทั้งหมด</div>
+      <div class="amt" id="sum-expense">฿0</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="s-card c-net" id="sum-net-card">
+      <div class="lbl"><i class="bi bi-calculator"></i> คงเหลือสุทธิ</div>
+      <div class="amt" id="sum-net">฿0</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="s-card c-gst">
+      <div class="lbl"><i class="bi bi-people"></i> ผู้มาช่วยงาน</div>
+      <div class="amt" id="sum-guests">0 คน</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ===== NAV TABS ===== -->
+<div class="nav-wrap no-print">
+  <ul class="nav" id="mainTabs" role="tablist">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-income" type="button" id="income-tab">
+        <i class="bi bi-arrow-up-circle-fill"></i> รายรับ
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-expense" type="button" id="expense-tab">
+        <i class="bi bi-arrow-down-circle-fill"></i> รายจ่าย
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-guests" type="button" id="guests-tab">
+        <i class="bi bi-people-fill"></i> ผู้มาช่วยงาน
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-report" type="button" id="report-tab">
+        <i class="bi bi-file-earmark-bar-graph-fill"></i> รายงาน
+      </button>
+    </li>
+  </ul>
+</div>
+
+<!-- ===== TAB CONTENT ===== -->
+<div class="container-fluid py-3">
+<div class="tab-content">
+
+  <!-- ============================== INCOME TAB ============================== -->
+  <div class="tab-pane fade show active" id="tab-income">
+    <div class="form-card no-print">
+      <h5><i class="bi bi-plus-circle-fill"></i> เพิ่มรายรับ</h5>
+      <div class="row g-2">
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1">วันที่ (วัน/เดือน/ปีพ.ศ.)</label>
+          <div id="inc-date-wrap" class="d-flex gap-1"></div>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">ประเภท</label>
+          <select class="form-select form-select-sm" id="inc-type">
+            <option>เงินซอง</option>
+            <option>ค่าโต๊ะจัดเลี้ยง</option>
+            <option>เงินช่วยเหลือครอบครัว</option>
+            <option>อื่นๆ</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label small mb-1">ชื่อผู้ให้ / แหล่งที่มา <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm" id="inc-name" placeholder="ชื่อผู้ให้หรือรายการ">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">จำนวนเงิน (บาท) <span class="text-danger">*</span></label>
+          <input type="number" class="form-control form-control-sm" id="inc-amount" placeholder="0" min="0">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">หมายเหตุ</label>
+          <input type="text" class="form-control form-control-sm" id="inc-note" placeholder="(ถ้ามี)">
+        </div>
+      </div>
+      <div class="mt-3 d-flex gap-2 flex-wrap">
+        <button class="btn btn-add btn-sm px-4" onclick="saveIncome()"><i class="bi bi-plus-lg"></i> บันทึกรายรับ</button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="clearIncomeForm()"><i class="bi bi-x-lg"></i> ล้างฟอร์ม</button>
+        <span id="inc-edit-label" class="badge bg-warning text-dark d-none align-self-center">โหมดแก้ไข</span>
+      </div>
+      <input type="hidden" id="inc-edit-id">
+    </div>
+
+    <div class="table-card">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0" style="color:var(--red);font-size:1rem;"><i class="bi bi-list-ul"></i> รายการรายรับ</h5>
+        <div class="d-flex gap-2 align-items-center">
+          <div class="search-box no-print">
+            <i class="bi bi-search"></i>
+            <input type="text" class="form-control form-control-sm" id="inc-search" placeholder="ค้นหา..." oninput="renderIncome()" style="width:140px;">
+          </div>
+          <span class="badge bg-success" id="inc-count">0 รายการ</span>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-bordered table-sm">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th style="width:90px;">วันที่</th>
+              <th style="width:120px;">ประเภท</th>
+              <th>ชื่อผู้ให้ / รายการ</th>
+              <th style="width:110px;">จำนวนเงิน</th>
+              <th>หมายเหตุ</th>
+              <th class="no-print" style="width:65px;">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="income-tbody"></tbody>
+          <tfoot>
+            <tr class="table-success fw-bold">
+              <td colspan="4" class="text-end">รวมรายรับทั้งหมด</td>
+              <td class="text-end" id="inc-total-foot">฿0</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== EXPENSE TAB ============================== -->
+  <div class="tab-pane fade" id="tab-expense">
+    <div class="form-card no-print">
+      <h5><i class="bi bi-plus-circle-fill"></i> เพิ่มรายจ่าย</h5>
+      <div class="row g-2">
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1">วันที่ (วัน/เดือน/ปีพ.ศ.)</label>
+          <div id="exp-date-wrap" class="d-flex gap-1"></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">ประเภท</label>
+          <select class="form-select form-select-sm" id="exp-cat">
+            <option>ค่าอาหาร/เครื่องดื่ม</option>
+            <option>ค่าสถานที่</option>
+            <option>ค่าแต่งสถานที่/ดอกไม้</option>
+            <option>ค่าชุดแต่งงาน</option>
+            <option>ค่าช่างภาพ/วิดีโอ</option>
+            <option>ค่าของชำร่วย</option>
+            <option>ค่าพิธีกร/ดนตรี</option>
+            <option>ค่าขนส่ง</option>
+            <option>ค่าพิธีทางศาสนา</option>
+            <option>อื่นๆ</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label small mb-1">รายการ <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm" id="exp-item" placeholder="รายละเอียดค่าใช้จ่าย">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">จำนวนเงิน (บาท) <span class="text-danger">*</span></label>
+          <input type="number" class="form-control form-control-sm" id="exp-amount" placeholder="0" min="0">
+        </div>
+        <div class="col-6 col-md-1">
+          <label class="form-label small mb-1">หมายเหตุ</label>
+          <input type="text" class="form-control form-control-sm" id="exp-note" placeholder="(ถ้ามี)">
+        </div>
+      </div>
+      <div class="mt-3 d-flex gap-2 flex-wrap">
+        <button class="btn btn-add btn-sm px-4" onclick="saveExpense()"><i class="bi bi-plus-lg"></i> บันทึกรายจ่าย</button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="clearExpenseForm()"><i class="bi bi-x-lg"></i> ล้างฟอร์ม</button>
+        <span id="exp-edit-label" class="badge bg-warning text-dark d-none align-self-center">โหมดแก้ไข</span>
+      </div>
+      <input type="hidden" id="exp-edit-id">
+    </div>
+
+    <div class="table-card">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0" style="color:var(--red);font-size:1rem;"><i class="bi bi-list-ul"></i> รายการรายจ่าย</h5>
+        <div class="d-flex gap-2 align-items-center">
+          <div class="search-box no-print">
+            <i class="bi bi-search"></i>
+            <input type="text" class="form-control form-control-sm" id="exp-search" placeholder="ค้นหา..." oninput="renderExpense()" style="width:140px;">
+          </div>
+          <span class="badge bg-danger" id="exp-count">0 รายการ</span>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-bordered table-sm">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th style="width:90px;">วันที่</th>
+              <th style="width:130px;">ประเภท</th>
+              <th>รายการ</th>
+              <th style="width:110px;">จำนวนเงิน</th>
+              <th>หมายเหตุ</th>
+              <th class="no-print" style="width:65px;">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="expense-tbody"></tbody>
+          <tfoot>
+            <tr class="table-danger fw-bold">
+              <td colspan="4" class="text-end">รวมรายจ่ายทั้งหมด</td>
+              <td class="text-end" id="exp-total-foot">฿0</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== GUESTS TAB ============================== -->
+  <div class="tab-pane fade" id="tab-guests">
+    <div class="form-card no-print">
+      <h5><i class="bi bi-person-plus-fill"></i> เพิ่มผู้มาช่วยงาน</h5>
+      <div class="row g-2">
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1">วันที่ (วัน/เดือน/ปีพ.ศ.)</label>
+          <div id="g-date-wrap" class="d-flex gap-1"></div>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1">ชื่อ - นามสกุล <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm" id="g-name" placeholder="ชื่อ นามสกุล">
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1">ที่อยู่ / หมู่บ้าน</label>
+          <input type="text" class="form-control form-control-sm" id="g-address" placeholder="ที่อยู่หรือชื่อหมู่บ้าน">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">จำนวนเงินในซอง (บาท)</label>
+          <input type="number" class="form-control form-control-sm" id="g-envelope" placeholder="0" min="0">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">หมายเหตุ</label>
+          <input type="text" class="form-control form-control-sm" id="g-note" placeholder="(ถ้ามี)">
+        </div>
+      </div>
+      <div class="mt-3 d-flex gap-2 flex-wrap">
+        <button class="btn btn-add btn-sm px-4" onclick="saveGuest()"><i class="bi bi-plus-lg"></i> บันทึกรายชื่อ</button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="clearGuestForm()"><i class="bi bi-x-lg"></i> ล้างฟอร์ม</button>
+        <span id="g-edit-label" class="badge bg-warning text-dark d-none align-self-center">โหมดแก้ไข</span>
+      </div>
+      <input type="hidden" id="g-edit-id">
+    </div>
+
+    <div class="table-card">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0" style="color:var(--red);font-size:1rem;"><i class="bi bi-people-fill"></i> ทะเบียนผู้มาช่วยงาน</h5>
+        <div class="d-flex gap-2 align-items-center">
+          <div class="search-box no-print">
+            <i class="bi bi-search"></i>
+            <input type="text" class="form-control form-control-sm" id="g-search" placeholder="ค้นหาชื่อ..." oninput="renderGuests()" style="width:140px;">
+          </div>
+          <span class="badge" style="background:#6c3483;" id="g-count">0 คน</span>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-bordered table-sm">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th style="width:100px;">วันที่</th>
+              <th>ชื่อ - นามสกุล</th>
+              <th>ที่อยู่ / หมู่บ้าน</th>
+              <th style="width:120px;">เงินในซอง</th>
+              <th>หมายเหตุ</th>
+              <th class="no-print" style="width:65px;">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="guests-tbody"></tbody>
+          <tfoot>
+            <tr class="fw-bold" style="background:#f3e5f5;">
+              <td colspan="4" class="text-end">รวมเงินในซองทั้งหมด</td>
+              <td class="text-end" id="g-total-foot">฿0</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== REPORT TAB ============================== -->
+  <div class="tab-pane fade" id="tab-report">
+    <!-- Summary cards -->
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="table-card h-100 border-success border">
+          <div class="fw-bold text-success mb-2"><i class="bi bi-arrow-up-circle-fill"></i> รายรับทั้งหมด</div>
+          <h3 class="text-success" id="rpt-income">฿0</h3>
+          <div id="rpt-inc-break" class="small text-muted mt-1"></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="table-card h-100 border-danger border">
+          <div class="fw-bold text-danger mb-2"><i class="bi bi-arrow-down-circle-fill"></i> รายจ่ายทั้งหมด</div>
+          <h3 class="text-danger" id="rpt-expense">฿0</h3>
+          <div id="rpt-exp-break" class="small text-muted mt-1"></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="table-card h-100 border-primary border">
+          <div class="fw-bold text-primary mb-2"><i class="bi bi-calculator-fill"></i> คงเหลือสุทธิ</div>
+          <h3 id="rpt-net">฿0</h3>
+          <div class="small text-muted">ผู้มาช่วยงาน: <strong id="rpt-g-count">0</strong> คน</div>
+          <div class="small text-muted">เงินซองรวม: <strong id="rpt-g-env">฿0</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Income/Expense breakdown -->
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <div class="table-card h-100">
+          <h6 style="color:var(--red);"><i class="bi bi-bar-chart-fill"></i> รายรับแยกประเภท</h6>
+          <div id="inc-by-type"><p class="text-muted small">ยังไม่มีข้อมูล</p></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="table-card h-100">
+          <h6 style="color:var(--red);"><i class="bi bi-bar-chart-fill"></i> รายจ่ายแยกประเภท</h6>
+          <div id="exp-by-cat"><p class="text-muted small">ยังไม่มีข้อมูล</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div class="table-card">
+      <h5 style="color:var(--red);"><i class="bi bi-download"></i> ส่งออกรายงาน</h5>
+      <div class="row g-2 mb-3">
+        <div class="col-6 col-md-3">
+          <button class="btn-excel" onclick="exportExcel()">
+            <i class="bi bi-file-earmark-excel-fill" style="font-size:1.4rem;display:block;"></i>
+            ส่งออก Excel<br><small class="opacity-75">(ทุกรายการ 3 sheet)</small>
+          </button>
+        </div>
+        <div class="col-6 col-md-3">
+          <button class="btn-pdf" onclick="exportPDF()">
+            <i class="bi bi-file-earmark-pdf-fill" style="font-size:1.4rem;display:block;"></i>
+            ส่งออก PDF<br><small class="opacity-75">(พิมพ์ / บันทึก PDF)</small>
+          </button>
+        </div>
+        <div class="col-6 col-md-3">
+          <button class="btn-backup" onclick="exportJSON()">
+            <i class="bi bi-cloud-arrow-down-fill" style="font-size:1.4rem;display:block;"></i>
+            สำรองข้อมูล<br><small class="opacity-75">(Backup JSON)</small>
+          </button>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="btn-restore d-block text-center">
+            <i class="bi bi-cloud-arrow-up-fill" style="font-size:1.4rem;display:block;"></i>
+            นำเข้าข้อมูล<br><small class="opacity-75">(Restore JSON)</small>
+            <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)">
+          </label>
+        </div>
+      </div>
+      <div class="alert alert-info small mb-0">
+        <i class="bi bi-info-circle-fill"></i>
+        <strong>ใช้งานหลายอุปกรณ์:</strong> กด "สำรองข้อมูล" เพื่อดาวน์โหลดไฟล์ แล้วกด "นำเข้าข้อมูล" ในอุปกรณ์อื่น เพื่อซิงค์ข้อมูลระหว่างกัน
+      </div>
+    </div>
+  </div>
+
+</div><!-- end tab-content -->
+</div><!-- end container -->
+
+<!-- ===== PRINT SECTION ===== -->
+<div class="print-only">
+  <div class="page-break"></div>
+  <h3 style="color:#6B0000;border-bottom:2px solid #6B0000;padding-bottom:6px;">รายรับ</h3>
+  <table class="table table-bordered" id="pt-income" style="font-size:.8rem;"></table>
+  <div class="page-break"></div>
+  <h3 style="color:#6B0000;border-bottom:2px solid #6B0000;padding-bottom:6px;">รายจ่าย</h3>
+  <table class="table table-bordered" id="pt-expense" style="font-size:.8rem;"></table>
+  <div class="page-break"></div>
+  <h3 style="color:#6B0000;border-bottom:2px solid #6B0000;padding-bottom:6px;">ทะเบียนผู้มาช่วยงาน</h3>
+  <table class="table table-bordered" id="pt-guests" style="font-size:.8rem;"></table>
+</div>
+
+<!-- ===== JAVASCRIPT ===== -->
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+let D = { settings:{groomName:'',brideName:'',weddingDate:'',venue:''}, income:[], expense:[], guests:[] };
+let delTarget = null;
+
+const LS_KEY = 'weddingAppV3';
+
+function load() { try { const s=localStorage.getItem(LS_KEY); if(s) D=JSON.parse(s); } catch(e){} }
+function persist() { localStorage.setItem(LS_KEY,JSON.stringify(D)); updateSummary(); }
+
+function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+function today() { return new Date().toISOString().slice(0,10); }
+function fmtMoney(n){ return '฿'+(+n||0).toLocaleString('th-TH'); }
+// แปลงวันที่ ISO (YYYY-MM-DD) เป็น วัน/เดือน/ปีพ.ศ.
+function fmtDate(d){
+  if(!d) return '-';
+  const [y,m,dd]=d.split('-');
+  return `${dd}/${m}/${parseInt(y,10)+543}`;
+}
+
+// ── DATE PICKER (dropdown วัน/เดือน/ปีพ.ศ.) ─────────────────────────────────
+const MONTHS_TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+function buildDatePicker(wrapId, prefix){
+  let dayOpts='', monOpts='', yrOpts='';
+  for(let d=1;d<=31;d++) dayOpts+=`<option value="${String(d).padStart(2,'0')}">${d}</option>`;
+  MONTHS_TH.forEach((m,i)=>{ monOpts+=`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`; });
+  const nowBE=new Date().getFullYear()+543;
+  for(let y=nowBE-8;y<=nowBE+8;y++) yrOpts+=`<option value="${y}">${y}</option>`;
+  document.getElementById(wrapId).innerHTML=
+    `<select id="${prefix}-day" class="form-select form-select-sm" style="width:68px;flex-shrink:0;">${dayOpts}</select>`+
+    `<select id="${prefix}-mon" class="form-select form-select-sm" style="width:78px;flex-shrink:0;">${monOpts}</select>`+
+    `<select id="${prefix}-yr"  class="form-select form-select-sm" style="width:88px;flex-shrink:0;">${yrOpts}</select>`;
+}
+
+// อ่านค่าจาก dropdown → ISO string (YYYY-MM-DD)
+function getDateISO(prefix){
+  const d=document.getElementById(prefix+'-day').value;
+  const m=document.getElementById(prefix+'-mon').value;
+  const yBE=parseInt(document.getElementById(prefix+'-yr').value);
+  return `${yBE-543}-${m}-${d}`;
+}
+
+// เซ็ตวันนี้ให้ dropdown
+function setPickerToday(prefix){
+  const t=new Date();
+  document.getElementById(prefix+'-day').value=String(t.getDate()).padStart(2,'0');
+  document.getElementById(prefix+'-mon').value=String(t.getMonth()+1).padStart(2,'0');
+  document.getElementById(prefix+'-yr').value=t.getFullYear()+543;
+}
+
+// เซ็ต dropdown จาก ISO string
+function setPickerISO(prefix, iso){
+  if(!iso) return;
+  const [y,m,d]=iso.split('-');
+  document.getElementById(prefix+'-day').value=d;
+  document.getElementById(prefix+'-mon').value=m;
+  document.getElementById(prefix+'-yr').value=parseInt(y)+543;
+}
+
+// ── SETTINGS ─────────────────────────────────────────────────────────────────
+function openSettings(){
+  const s=D.settings;
+  document.getElementById('set-groom').value=s.groomName||'';
+  document.getElementById('set-bride').value=s.brideName||'';
+  document.getElementById('set-date').value=s.weddingDate||'';
+  document.getElementById('set-venue').value=s.venue||'';
+  new bootstrap.Modal(document.getElementById('settingsModal')).show();
+}
+
+function saveSettings(){
+  D.settings = {
+    groomName: document.getElementById('set-groom').value.trim(),
+    brideName: document.getElementById('set-bride').value.trim(),
+    weddingDate: document.getElementById('set-date').value,
+    venue: document.getElementById('set-venue').value.trim()
+  };
+  persist();
+  updateHeader();
+  bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
+  toast('บันทึกข้อมูลงานแต่งสำเร็จ','bg-success');
+}
+
+function updateHeader(){
+  const s=D.settings;
+  const names=(s.groomName||'เจ้าบ่าว')+' & '+(s.brideName||'เจ้าสาว');
+  document.getElementById('header-names').textContent='💑 '+names;
+  document.getElementById('print-names').textContent=names;
+  let sub='';
+  if(s.weddingDate){ const d=new Date(s.weddingDate); sub='📅 '+d.toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'}); }
+  if(s.venue) sub+=(sub?' | ':'')+' 📍 '+s.venue;
+  document.getElementById('header-sub').textContent=sub;
+  document.getElementById('print-sub').textContent=sub;
+}
+
+// ── SUMMARY ───────────────────────────────────────────────────────────────────
+function updateSummary(){
+  const totI=D.income.reduce((a,r)=>a+(+r.amount||0),0);
+  const totE=D.expense.reduce((a,r)=>a+(+r.amount||0),0);
+  const net=totI-totE;
+  const totG=D.guests.length;
+  const totEnv=D.guests.reduce((a,r)=>a+(+r.envelope||0),0);
+
+  document.getElementById('sum-income').textContent=fmtMoney(totI);
+  document.getElementById('sum-expense').textContent=fmtMoney(totE);
+  document.getElementById('sum-net').textContent=fmtMoney(net);
+  document.getElementById('sum-guests').textContent=totG+' คน';
+
+  // Net card colour
+  const nc=document.getElementById('sum-net-card');
+  nc.style.background=net>=0?'linear-gradient(135deg,#1a7a43,#27ae60)':'linear-gradient(135deg,#a93226,#e74c3c)';
+
+  // Report tab
+  document.getElementById('rpt-income').textContent=fmtMoney(totI);
+  document.getElementById('rpt-expense').textContent=fmtMoney(totE);
+  const rn=document.getElementById('rpt-net');
+  rn.textContent=fmtMoney(net);
+  rn.className=net>=0?'text-success':'text-danger';
+  document.getElementById('rpt-g-count').textContent=totG;
+  document.getElementById('rpt-g-env').textContent=fmtMoney(totEnv);
+
+  renderBreakdowns();
+}
+
+function renderBreakdowns(){
+  // Income by type
+  const it={};
+  D.income.forEach(r=>{ it[r.type]=(it[r.type]||0)+(+r.amount||0); });
+  const itTotal=Object.values(it).reduce((a,b)=>a+b,0);
+  let iHtml='';
+  if(!Object.keys(it).length){ iHtml='<p class="text-muted small">ยังไม่มีข้อมูล</p>'; }
+  else {
+    Object.entries(it).sort((a,b)=>b[1]-a[1]).forEach(([t,v])=>{
+      const pct=itTotal>0?(v/itTotal*100).toFixed(1):0;
+      iHtml+=`<div class="pbar-wrap"><div class="pbar-label"><span>${t}</span><span class="fw-bold">${fmtMoney(v)} (${pct}%)</span></div>
+        <div class="progress" style="height:7px;"><div class="progress-bar bg-success" style="width:${pct}%;"></div></div></div>`;
+    });
+    iHtml+=`<div class="text-end small fw-bold text-success mt-1">รวม: ${fmtMoney(itTotal)}</div>`;
+  }
+  document.getElementById('inc-by-type').innerHTML=iHtml;
+  document.getElementById('rpt-inc-break').innerHTML=Object.entries(it).map(([t,v])=>`${t}: ${fmtMoney(v)}`).join('<br>');
+
+  // Expense by category
+  const ec={};
+  D.expense.forEach(r=>{ ec[r.cat]=(ec[r.cat]||0)+(+r.amount||0); });
+  const ecTotal=Object.values(ec).reduce((a,b)=>a+b,0);
+  let eHtml='';
+  if(!Object.keys(ec).length){ eHtml='<p class="text-muted small">ยังไม่มีข้อมูล</p>'; }
+  else {
+    Object.entries(ec).sort((a,b)=>b[1]-a[1]).forEach(([t,v])=>{
+      const pct=ecTotal>0?(v/ecTotal*100).toFixed(1):0;
+      eHtml+=`<div class="pbar-wrap"><div class="pbar-label"><span>${t}</span><span class="fw-bold">${fmtMoney(v)} (${pct}%)</span></div>
+        <div class="progress" style="height:7px;"><div class="progress-bar bg-danger" style="width:${pct}%;"></div></div></div>`;
+    });
+    eHtml+=`<div class="text-end small fw-bold text-danger mt-1">รวม: ${fmtMoney(ecTotal)}</div>`;
+  }
+  document.getElementById('exp-by-cat').innerHTML=eHtml;
+  document.getElementById('rpt-exp-break').innerHTML=Object.entries(ec).map(([t,v])=>`${t}: ${fmtMoney(v)}`).join('<br>');
+}
+
+// ── INCOME CRUD ───────────────────────────────────────────────────────────────
+function saveIncome(){
+  const eid=document.getElementById('inc-edit-id').value;
+  const name=document.getElementById('inc-name').value.trim();
+  const amount=parseFloat(document.getElementById('inc-amount').value);
+  if(!name){ toast('กรุณาระบุชื่อผู้ให้หรือรายการ','bg-warning'); return; }
+  if(!amount||amount<=0){ toast('กรุณาระบุจำนวนเงิน','bg-warning'); return; }
+  const entry={
+    id:eid||uid(),
+    date:getDateISO('inc'),
+    type:document.getElementById('inc-type').value,
+    name, amount,
+    note:document.getElementById('inc-note').value.trim()
+  };
+  if(eid){ const i=D.income.findIndex(r=>r.id===eid); if(i>=0) D.income[i]=entry; toast('แก้ไขรายรับสำเร็จ','bg-success'); }
+  else { D.income.push(entry); toast('บันทึกรายรับสำเร็จ','bg-success'); }
+  persist(); clearIncomeForm(); renderIncome();
+}
+
+function clearIncomeForm(){
+  document.getElementById('inc-edit-id').value='';
+  setPickerToday('inc');
+  document.getElementById('inc-type').value='เงินซอง';
+  document.getElementById('inc-name').value='';
+  document.getElementById('inc-amount').value='';
+  document.getElementById('inc-note').value='';
+  document.getElementById('inc-edit-label').classList.add('d-none');
+}
+
+function editIncome(id){
+  const r=D.income.find(x=>x.id===id); if(!r) return;
+  document.getElementById('inc-edit-id').value=r.id;
+  setPickerISO('inc', r.date||today());
+  document.getElementById('inc-type').value=r.type||'เงินซอง';
+  document.getElementById('inc-name').value=r.name||'';
+  document.getElementById('inc-amount').value=r.amount||'';
+  document.getElementById('inc-note').value=r.note||'';
+  document.getElementById('inc-edit-label').classList.remove('d-none');
+  document.getElementById('income-tab').click();
+  document.getElementById('inc-name').focus();
+}
+
+function deleteIncome(id){ delTarget={type:'income',id}; showDelModal(); }
+
+function renderIncome(){
+  const q=(document.getElementById('inc-search').value||'').toLowerCase();
+  let rows=D.income.filter(r=>!q||r.name.toLowerCase().includes(q)||r.type.toLowerCase().includes(q)||(r.note||'').toLowerCase().includes(q));
+  rows=rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const tot=rows.reduce((s,r)=>s+(+r.amount||0),0);
+  document.getElementById('inc-total-foot').textContent=fmtMoney(tot);
+  document.getElementById('inc-count').textContent=rows.length+' รายการ';
+  const tb=document.getElementById('income-tbody');
+  if(!rows.length){ tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox"></i>ยังไม่มีรายการ</div></td></tr>'; return; }
+  tb.innerHTML=rows.map((r,i)=>`<tr>
+    <td>${i+1}</td><td>${fmtDate(r.date)}</td>
+    <td><span class="badge bg-success" style="font-size:.7rem;">${r.type}</span></td>
+    <td>${r.name}</td>
+    <td class="text-end money-green">${fmtMoney(r.amount)}</td>
+    <td>${r.note||'-'}</td>
+    <td class="no-print text-center">
+      <button class="btn-edit" onclick="editIncome('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
+      <button class="btn-delete" onclick="deleteIncome('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>
+    </td></tr>`).join('');
+}
+
+// ── EXPENSE CRUD ──────────────────────────────────────────────────────────────
+function saveExpense(){
+  const eid=document.getElementById('exp-edit-id').value;
+  const item=document.getElementById('exp-item').value.trim();
+  const amount=parseFloat(document.getElementById('exp-amount').value);
+  if(!item){ toast('กรุณาระบุรายการ','bg-warning'); return; }
+  if(!amount||amount<=0){ toast('กรุณาระบุจำนวนเงิน','bg-warning'); return; }
+  const entry={
+    id:eid||uid(),
+    date:getDateISO('exp'),
+    cat:document.getElementById('exp-cat').value,
+    item, amount,
+    note:document.getElementById('exp-note').value.trim()
+  };
+  if(eid){ const i=D.expense.findIndex(r=>r.id===eid); if(i>=0) D.expense[i]=entry; toast('แก้ไขรายจ่ายสำเร็จ','bg-success'); }
+  else { D.expense.push(entry); toast('บันทึกรายจ่ายสำเร็จ','bg-success'); }
+  persist(); clearExpenseForm(); renderExpense();
+}
+
+function clearExpenseForm(){
+  document.getElementById('exp-edit-id').value='';
+  setPickerToday('exp');
+  document.getElementById('exp-cat').value='ค่าอาหาร/เครื่องดื่ม';
+  document.getElementById('exp-item').value='';
+  document.getElementById('exp-amount').value='';
+  document.getElementById('exp-note').value='';
+  document.getElementById('exp-edit-label').classList.add('d-none');
+}
+
+function editExpense(id){
+  const r=D.expense.find(x=>x.id===id); if(!r) return;
+  document.getElementById('exp-edit-id').value=r.id;
+  setPickerISO('exp', r.date||today());
+  document.getElementById('exp-cat').value=r.cat||'';
+  document.getElementById('exp-item').value=r.item||'';
+  document.getElementById('exp-amount').value=r.amount||'';
+  document.getElementById('exp-note').value=r.note||'';
+  document.getElementById('exp-edit-label').classList.remove('d-none');
+  document.getElementById('expense-tab').click();
+  document.getElementById('exp-item').focus();
+}
+
+function deleteExpense(id){ delTarget={type:'expense',id}; showDelModal(); }
+
+function renderExpense(){
+  const q=(document.getElementById('exp-search').value||'').toLowerCase();
+  let rows=D.expense.filter(r=>!q||r.item.toLowerCase().includes(q)||r.cat.toLowerCase().includes(q)||(r.note||'').toLowerCase().includes(q));
+  rows=rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const tot=rows.reduce((s,r)=>s+(+r.amount||0),0);
+  document.getElementById('exp-total-foot').textContent=fmtMoney(tot);
+  document.getElementById('exp-count').textContent=rows.length+' รายการ';
+  const tb=document.getElementById('expense-tbody');
+  if(!rows.length){ tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox"></i>ยังไม่มีรายการ</div></td></tr>'; return; }
+  tb.innerHTML=rows.map((r,i)=>`<tr>
+    <td>${i+1}</td><td>${fmtDate(r.date)}</td>
+    <td><span class="badge bg-danger" style="font-size:.7rem;">${r.cat}</span></td>
+    <td>${r.item}</td>
+    <td class="text-end money-red">${fmtMoney(r.amount)}</td>
+    <td>${r.note||'-'}</td>
+    <td class="no-print text-center">
+      <button class="btn-edit" onclick="editExpense('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
+      <button class="btn-delete" onclick="deleteExpense('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>
+    </td></tr>`).join('');
+}
+
+// ── GUEST CRUD ────────────────────────────────────────────────────────────────
+function saveGuest(){
+  const eid=document.getElementById('g-edit-id').value;
+  const name=document.getElementById('g-name').value.trim();
+  if(!name){ toast('กรุณาระบุชื่อ-นามสกุล','bg-warning'); return; }
+  const entry={
+    id:eid||uid(),
+    date:getDateISO('g'),
+    name,
+    address:document.getElementById('g-address').value.trim(),
+    envelope:parseFloat(document.getElementById('g-envelope').value)||0,
+    note:document.getElementById('g-note').value.trim()
+  };
+  if(eid){ const i=D.guests.findIndex(r=>r.id===eid); if(i>=0) D.guests[i]=entry; toast('แก้ไขข้อมูลสำเร็จ','bg-success'); }
+  else { D.guests.push(entry); toast('บันทึกรายชื่อสำเร็จ','bg-success'); }
+  persist(); clearGuestForm(); renderGuests();
+}
+
+function clearGuestForm(){
+  ['g-edit-id','g-name','g-address','g-envelope','g-note'].forEach(id=>document.getElementById(id).value='');
+  setPickerToday('g');
+  document.getElementById('g-edit-label').classList.add('d-none');
+}
+
+function editGuest(id){
+  const r=D.guests.find(x=>x.id===id); if(!r) return;
+  document.getElementById('g-edit-id').value=r.id;
+  setPickerISO('g', r.date||today());
+  document.getElementById('g-name').value=r.name||'';
+  document.getElementById('g-address').value=r.address||'';
+  document.getElementById('g-envelope').value=r.envelope||'';
+  document.getElementById('g-note').value=r.note||'';
+  document.getElementById('g-edit-label').classList.remove('d-none');
+  document.getElementById('guests-tab').click();
+  document.getElementById('g-name').focus();
+}
+
+function deleteGuest(id){ delTarget={type:'guest',id}; showDelModal(); }
+
+function renderGuests(){
+  const q=(document.getElementById('g-search').value||'').toLowerCase();
+  let rows=D.guests.filter(r=>!q||r.name.toLowerCase().includes(q)||(r.address||'').toLowerCase().includes(q)||(r.phone||'').includes(q));
+  const tot=rows.reduce((s,r)=>s+(+r.envelope||0),0);
+  document.getElementById('g-total-foot').textContent=fmtMoney(tot);
+  document.getElementById('g-count').textContent=rows.length+' คน';
+  const tb=document.getElementById('guests-tbody');
+  if(!rows.length){ tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><i class="bi bi-people"></i>ยังไม่มีรายชื่อ</div></td></tr>'; return; }
+  tb.innerHTML=rows.map((r,i)=>`<tr>
+    <td>${i+1}</td>
+    <td>${fmtDate(r.date)}</td>
+    <td class="fw-bold">${r.name}</td>
+    <td>${r.address||'-'}</td>
+    <td class="text-end money-purple">${r.envelope>0?fmtMoney(r.envelope):'-'}</td>
+    <td>${r.note||'-'}</td>
+    <td class="no-print text-center">
+      <button class="btn-edit" onclick="editGuest('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
+      <button class="btn-delete" onclick="deleteGuest('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>
+    </td></tr>`).join('');
+}
+
+// ── DELETE MODAL ──────────────────────────────────────────────────────────────
+function showDelModal(){ new bootstrap.Modal(document.getElementById('deleteModal')).show(); }
+
+document.getElementById('confirmDeleteBtn').addEventListener('click',()=>{
+  if(!delTarget) return;
+  const {type,id}=delTarget;
+  if(type==='income')  { D.income=D.income.filter(r=>r.id!==id); renderIncome(); }
+  if(type==='expense') { D.expense=D.expense.filter(r=>r.id!==id); renderExpense(); }
+  if(type==='guest')   { D.guests=D.guests.filter(r=>r.id!==id); renderGuests(); }
+  persist(); delTarget=null;
+  bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+  toast('ลบรายการสำเร็จ','bg-danger');
+});
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+function toast(msg,bg='bg-success'){
+  const el=document.getElementById('appToast');
+  el.className=`toast align-items-center text-white border-0 ${bg}`;
+  document.getElementById('toastMsg').textContent=msg;
+  new bootstrap.Toast(el,{delay:2500}).show();
+}
+
+// ── EXPORT EXCEL ──────────────────────────────────────────────────────────────
+function exportExcel(){
+  const wb=XLSX.utils.book_new();
+
+  // ─ Income sheet
+  const iHead=['#','วันที่','ประเภท','ชื่อผู้ให้ / รายการ','จำนวนเงิน (บาท)','หมายเหตุ'];
+  const iRows=D.income.map((r,i)=>[i+1,fmtDate(r.date),r.type,r.name,+r.amount||0,r.note||'']);
+  const iTot=D.income.reduce((s,r)=>s+(+r.amount||0),0);
+  iRows.push(['','','','รวมรายรับทั้งหมด',iTot,'']);
+  const wsI=XLSX.utils.aoa_to_sheet([iHead,...iRows]);
+  wsI['!cols']=[{wch:5},{wch:12},{wch:20},{wch:35},{wch:20},{wch:25}];
+  XLSX.utils.book_append_sheet(wb,wsI,'รายรับ');
+
+  // ─ Expense sheet
+  const eHead=['#','วันที่','ประเภท','รายการ','จำนวนเงิน (บาท)','หมายเหตุ'];
+  const eRows=D.expense.map((r,i)=>[i+1,fmtDate(r.date),r.cat,r.item,+r.amount||0,r.note||'']);
+  const eTot=D.expense.reduce((s,r)=>s+(+r.amount||0),0);
+  eRows.push(['','','','รวมรายจ่ายทั้งหมด',eTot,'']);
+  const wsE=XLSX.utils.aoa_to_sheet([eHead,...eRows]);
+  wsE['!cols']=[{wch:5},{wch:12},{wch:25},{wch:40},{wch:20},{wch:25}];
+  XLSX.utils.book_append_sheet(wb,wsE,'รายจ่าย');
+
+  // ─ Guests sheet
+  const gHead=['#','วันที่','ชื่อ - นามสกุล','ที่อยู่ / หมู่บ้าน','เงินในซอง (บาท)','หมายเหตุ'];
+  const gRows=D.guests.map((r,i)=>[i+1,fmtDate(r.date),r.name,r.address||'',+r.envelope||0,r.note||'']);
+  const gTot=D.guests.reduce((s,r)=>s+(+r.envelope||0),0);
+  gRows.push(['','','','รวมเงินในซองทั้งหมด',gTot,'']);
+  const wsG=XLSX.utils.aoa_to_sheet([gHead,...gRows]);
+  wsG['!cols']=[{wch:5},{wch:13},{wch:28},{wch:28},{wch:22},{wch:25}];
+  XLSX.utils.book_append_sheet(wb,wsG,'ผู้มาช่วยงาน');
+
+  // ─ Summary sheet
+  const s=D.settings;
+  const sumRows=[
+    ['สรุปรายงานงานแต่ง'],
+    ['คู่บ่าวสาว',(s.groomName||'')+ ' & '+(s.brideName||'')],
+    ['วันที่แต่งงาน',s.weddingDate?fmtDate(s.weddingDate):''],
+    ['สถานที่',s.venue||''],
+    [''],
+    ['รายการ','จำนวนเงิน (บาท)'],
+    ['รายรับทั้งหมด',iTot],
+    ['รายจ่ายทั้งหมด',eTot],
+    ['คงเหลือสุทธิ',iTot-eTot],
+    [''],
+    ['จำนวนผู้มาช่วยงาน',D.guests.length+' คน'],
+    ['รวมเงินในซองทั้งหมด',gTot],
+  ];
+  const wsS=XLSX.utils.aoa_to_sheet(sumRows);
+  wsS['!cols']=[{wch:25},{wch:22}];
+  XLSX.utils.book_append_sheet(wb,wsS,'สรุป');
+
+  const fn='บันทึกรับจ่ายงานแต่ง_'+new Date().toLocaleDateString('th-TH').replace(/\//g,'-')+'.xlsx';
+  XLSX.writeFile(wb,fn);
+  toast('ส่งออก Excel สำเร็จ','bg-success');
+}
+
+// ── EXPORT PDF (print) ────────────────────────────────────────────────────────
+function buildPrintTables(){
+  const s=D.settings;
+  document.getElementById('print-names').textContent=(s.groomName||'เจ้าบ่าว')+' & '+(s.brideName||'เจ้าสาว');
+
+  // Income
+  let ih='<thead><tr><th>#</th><th>วันที่</th><th>ประเภท</th><th>ชื่อผู้ให้ / รายการ</th><th>จำนวนเงิน</th><th>หมายเหตุ</th></tr></thead><tbody>';
+  D.income.forEach((r,i)=>{ ih+=`<tr><td>${i+1}</td><td>${fmtDate(r.date)}</td><td>${r.type}</td><td>${r.name}</td><td style="text-align:right;">${fmtMoney(r.amount)}</td><td>${r.note||'-'}</td></tr>`; });
+  const iT=D.income.reduce((a,r)=>a+(+r.amount||0),0);
+  ih+=`<tr style="font-weight:bold;background:#f0fff0;"><td colspan="4" style="text-align:right;">รวมทั้งหมด</td><td style="text-align:right;">${fmtMoney(iT)}</td><td></td></tr></tbody>`;
+  document.getElementById('pt-income').innerHTML=ih;
+
+  // Expense
+  let eh='<thead><tr><th>#</th><th>วันที่</th><th>ประเภท</th><th>รายการ</th><th>จำนวนเงิน</th><th>หมายเหตุ</th></tr></thead><tbody>';
+  D.expense.forEach((r,i)=>{ eh+=`<tr><td>${i+1}</td><td>${fmtDate(r.date)}</td><td>${r.cat}</td><td>${r.item}</td><td style="text-align:right;">${fmtMoney(r.amount)}</td><td>${r.note||'-'}</td></tr>`; });
+  const eT=D.expense.reduce((a,r)=>a+(+r.amount||0),0);
+  eh+=`<tr style="font-weight:bold;background:#fff0f0;"><td colspan="4" style="text-align:right;">รวมทั้งหมด</td><td style="text-align:right;">${fmtMoney(eT)}</td><td></td></tr></tbody>`;
+  document.getElementById('pt-expense').innerHTML=eh;
+
+  // Guests
+  let gh='<thead><tr><th>#</th><th>วันที่</th><th>ชื่อ - นามสกุล</th><th>ที่อยู่ / หมู่บ้าน</th><th>เงินในซอง</th><th>หมายเหตุ</th></tr></thead><tbody>';
+  D.guests.forEach((r,i)=>{ gh+=`<tr><td>${i+1}</td><td>${fmtDate(r.date)}</td><td>${r.name}</td><td>${r.address||'-'}</td><td style="text-align:right;">${r.envelope>0?fmtMoney(r.envelope):'-'}</td><td>${r.note||'-'}</td></tr>`; });
+  const gT=D.guests.reduce((a,r)=>a+(+r.envelope||0),0);
+  gh+=`<tr style="font-weight:bold;background:#f3e5f5;"><td colspan="4" style="text-align:right;">รวมเงินในซองทั้งหมด</td><td style="text-align:right;">${fmtMoney(gT)}</td><td></td></tr></tbody>`;
+  document.getElementById('pt-guests').innerHTML=gh;
+}
+
+function exportPDF(){ buildPrintTables(); window.print(); }
+
+// ── JSON BACKUP / RESTORE ─────────────────────────────────────────────────────
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='backup_งานแต่ง_'+new Date().toLocaleDateString('th-TH').replace(/\//g,'-')+'.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('สำรองข้อมูลสำเร็จ','bg-primary');
+}
+
+function importJSON(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try {
+      const imp=JSON.parse(e.target.result);
+      if(!imp.income||!imp.expense||!imp.guests){ toast('ไฟล์ข้อมูลไม่ถูกต้อง','bg-danger'); return; }
+      if(confirm('จะนำเข้าข้อมูลและแทนที่ข้อมูลปัจจุบัน ดำเนินการต่อไหม?')){ D=imp; persist(); updateHeader(); renderAll(); toast('นำเข้าข้อมูลสำเร็จ','bg-success'); }
+    } catch(err){ toast('ไฟล์เสียหาย ไม่สามารถนำเข้าได้','bg-danger'); }
+  };
+  reader.readAsText(file); ev.target.value='';
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+function renderAll(){ renderIncome(); renderExpense(); renderGuests(); updateSummary(); }
+
+function init(){
+  load(); updateHeader();
+  buildDatePicker('inc-date-wrap','inc');
+  buildDatePicker('exp-date-wrap','exp');
+  buildDatePicker('g-date-wrap','g');
+  setPickerToday('inc');
+  setPickerToday('exp');
+  setPickerToday('g');
+  renderAll();
+}
+
+window.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>
