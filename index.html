@@ -547,18 +547,122 @@ body { background:#FFF5F5; min-height:100vh; }
   <table class="table table-bordered" id="pt-guests" style="font-size:.8rem;"></table>
 </div>
 
+
+<!-- ===== FIREBASE ===== -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getFirestore, collection, addDoc, onSnapshot, doc, setDoc, deleteDoc,
+    getDocs, writeBatch
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyD8AX7headBDFI2xzJsx_F9UaQ0VgLy784",
+    authDomain: "wedding-app-92c37.firebaseapp.com",
+    projectId: "wedding-app-92c37",
+    storageBucket: "wedding-app-92c37.appspot.com",
+    messagingSenderId: "548187213675",
+    appId: "1:548187213675:web:fab92dd12987db4d42c62e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  window.db = db;
+  window.fb = { collection, addDoc, onSnapshot, doc, setDoc, deleteDoc, getDocs, writeBatch };
+  window.firebaseReady = true;
+  window.dispatchEvent(new Event('firebase-ready'));
+</script>
+
 <!-- ===== JAVASCRIPT ===== -->
 <script>
+
+
 // ── DATA ──────────────────────────────────────────────────────────────────────
 let D = { settings:{groomName:'',brideName:'',weddingDate:'',venue:''}, income:[], expense:[], guests:[] };
 let delTarget = null;
+const EMPTY_SETTINGS = {groomName:'', brideName:'', weddingDate:'', venue:''};
 
-const LS_KEY = 'weddingAppV3';
-
-function load() { try { const s=localStorage.getItem(LS_KEY); if(s) D=JSON.parse(s); } catch(e){} }
-function persist() { localStorage.setItem(LS_KEY,JSON.stringify(D)); updateSummary(); }
+function load() {}
+function persist() { updateSummary(); }
 
 function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+
+async function saveCloudDoc(collectionName, id, data){
+  if(!window.firebaseReady) throw new Error('Firebase ยังไม่พร้อม');
+  if(id){
+    await fb.setDoc(fb.doc(db, collectionName, id), data);
+    return id;
+  }
+  const ref = await fb.addDoc(fb.collection(db, collectionName), data);
+  return ref.id;
+}
+
+async function deleteCloudDoc(collectionName, id){
+  if(!window.firebaseReady) throw new Error('Firebase ยังไม่พร้อม');
+  await fb.deleteDoc(fb.doc(db, collectionName, id));
+}
+
+async function clearCollection(collectionName){
+  const snap = await fb.getDocs(fb.collection(db, collectionName));
+  if(snap.empty) return;
+  const batch = fb.writeBatch(db);
+  snap.forEach(docSnap => batch.delete(docSnap.ref));
+  await batch.commit();
+}
+
+async function replaceAllCloudData(imp){
+  await fb.setDoc(fb.doc(db, 'meta', 'settings'), imp.settings || EMPTY_SETTINGS);
+  await clearCollection('income');
+  await clearCollection('expense');
+  await clearCollection('guests');
+
+  for(const row of (imp.income || [])){
+    const id = row.id || uid();
+    const data = {...row};
+    delete data.id;
+    await fb.setDoc(fb.doc(db, 'income', id), data);
+  }
+  for(const row of (imp.expense || [])){
+    const id = row.id || uid();
+    const data = {...row};
+    delete data.id;
+    await fb.setDoc(fb.doc(db, 'expense', id), data);
+  }
+  for(const row of (imp.guests || [])){
+    const id = row.id || uid();
+    const data = {...row};
+    delete data.id;
+    await fb.setDoc(fb.doc(db, 'guests', id), data);
+  }
+}
+
+function subscribeRealtime(){
+  fb.onSnapshot(fb.doc(db, 'meta', 'settings'), (snap)=>{
+    D.settings = snap.exists() ? snap.data() : {...EMPTY_SETTINGS};
+    updateHeader();
+    updateSummary();
+  });
+
+  fb.onSnapshot(fb.collection(db, 'income'), (snap)=>{
+    D.income = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    renderIncome();
+    updateSummary();
+  });
+
+  fb.onSnapshot(fb.collection(db, 'expense'), (snap)=>{
+    D.expense = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    renderExpense();
+    updateSummary();
+  });
+
+  fb.onSnapshot(fb.collection(db, 'guests'), (snap)=>{
+    D.guests = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    renderGuests();
+    updateSummary();
+  });
+}
+
 function today() { return new Date().toISOString().slice(0,10); }
 function fmtMoney(n){ return '฿'+(+n||0).toLocaleString('th-TH'); }
 // แปลงวันที่ ISO (YYYY-MM-DD) เป็น วัน/เดือน/ปีพ.ศ.
@@ -618,18 +722,20 @@ function openSettings(){
   new bootstrap.Modal(document.getElementById('settingsModal')).show();
 }
 
-function saveSettings(){
+
+async function saveSettings(){
   D.settings = {
     groomName: document.getElementById('set-groom').value.trim(),
     brideName: document.getElementById('set-bride').value.trim(),
     weddingDate: document.getElementById('set-date').value,
     venue: document.getElementById('set-venue').value.trim()
   };
-  persist();
+  await fb.setDoc(fb.doc(db, 'meta', 'settings'), D.settings);
   updateHeader();
   bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
   toast('บันทึกข้อมูลงานแต่งสำเร็จ','bg-success');
 }
+
 
 function updateHeader(){
   const s=D.settings;
@@ -709,23 +815,24 @@ function renderBreakdowns(){
 }
 
 // ── INCOME CRUD ───────────────────────────────────────────────────────────────
-function saveIncome(){
+
+async function saveIncome(){
   const eid=document.getElementById('inc-edit-id').value;
   const name=document.getElementById('inc-name').value.trim();
   const amount=parseFloat(document.getElementById('inc-amount').value);
   if(!name){ toast('กรุณาระบุชื่อผู้ให้หรือรายการ','bg-warning'); return; }
   if(!amount||amount<=0){ toast('กรุณาระบุจำนวนเงิน','bg-warning'); return; }
   const entry={
-    id:eid||uid(),
     date:getDateISO('inc'),
     type:document.getElementById('inc-type').value,
     name, amount,
     note:document.getElementById('inc-note').value.trim()
   };
-  if(eid){ const i=D.income.findIndex(r=>r.id===eid); if(i>=0) D.income[i]=entry; toast('แก้ไขรายรับสำเร็จ','bg-success'); }
-  else { D.income.push(entry); toast('บันทึกรายรับสำเร็จ','bg-success'); }
-  persist(); clearIncomeForm(); renderIncome();
+  await saveCloudDoc('income', eid || null, entry);
+  toast(eid ? 'แก้ไขรายรับสำเร็จ' : 'บันทึกรายรับสำเร็จ','bg-success');
+  clearIncomeForm();
 }
+
 
 function clearIncomeForm(){
   document.getElementById('inc-edit-id').value='';
@@ -774,23 +881,24 @@ function renderIncome(){
 }
 
 // ── EXPENSE CRUD ──────────────────────────────────────────────────────────────
-function saveExpense(){
+
+async function saveExpense(){
   const eid=document.getElementById('exp-edit-id').value;
   const item=document.getElementById('exp-item').value.trim();
   const amount=parseFloat(document.getElementById('exp-amount').value);
   if(!item){ toast('กรุณาระบุรายการ','bg-warning'); return; }
   if(!amount||amount<=0){ toast('กรุณาระบุจำนวนเงิน','bg-warning'); return; }
   const entry={
-    id:eid||uid(),
     date:getDateISO('exp'),
     cat:document.getElementById('exp-cat').value,
     item, amount,
     note:document.getElementById('exp-note').value.trim()
   };
-  if(eid){ const i=D.expense.findIndex(r=>r.id===eid); if(i>=0) D.expense[i]=entry; toast('แก้ไขรายจ่ายสำเร็จ','bg-success'); }
-  else { D.expense.push(entry); toast('บันทึกรายจ่ายสำเร็จ','bg-success'); }
-  persist(); clearExpenseForm(); renderExpense();
+  await saveCloudDoc('expense', eid || null, entry);
+  toast(eid ? 'แก้ไขรายจ่ายสำเร็จ' : 'บันทึกรายจ่ายสำเร็จ','bg-success');
+  clearExpenseForm();
 }
+
 
 function clearExpenseForm(){
   document.getElementById('exp-edit-id').value='';
@@ -839,22 +947,23 @@ function renderExpense(){
 }
 
 // ── GUEST CRUD ────────────────────────────────────────────────────────────────
-function saveGuest(){
+
+async function saveGuest(){
   const eid=document.getElementById('g-edit-id').value;
   const name=document.getElementById('g-name').value.trim();
   if(!name){ toast('กรุณาระบุชื่อ-นามสกุล','bg-warning'); return; }
   const entry={
-    id:eid||uid(),
     date:getDateISO('g'),
     name,
     address:document.getElementById('g-address').value.trim(),
     envelope:parseFloat(document.getElementById('g-envelope').value)||0,
     note:document.getElementById('g-note').value.trim()
   };
-  if(eid){ const i=D.guests.findIndex(r=>r.id===eid); if(i>=0) D.guests[i]=entry; toast('แก้ไขข้อมูลสำเร็จ','bg-success'); }
-  else { D.guests.push(entry); toast('บันทึกรายชื่อสำเร็จ','bg-success'); }
-  persist(); clearGuestForm(); renderGuests();
+  await saveCloudDoc('guests', eid || null, entry);
+  toast(eid ? 'แก้ไขข้อมูลสำเร็จ' : 'บันทึกรายชื่อสำเร็จ','bg-success');
+  clearGuestForm();
 }
+
 
 function clearGuestForm(){
   ['g-edit-id','g-name','g-address','g-envelope','g-note'].forEach(id=>document.getElementById(id).value='');
@@ -901,16 +1010,18 @@ function renderGuests(){
 // ── DELETE MODAL ──────────────────────────────────────────────────────────────
 function showDelModal(){ new bootstrap.Modal(document.getElementById('deleteModal')).show(); }
 
-document.getElementById('confirmDeleteBtn').addEventListener('click',()=>{
+
+document.getElementById('confirmDeleteBtn').addEventListener('click', async ()=>{
   if(!delTarget) return;
   const {type,id}=delTarget;
-  if(type==='income')  { D.income=D.income.filter(r=>r.id!==id); renderIncome(); }
-  if(type==='expense') { D.expense=D.expense.filter(r=>r.id!==id); renderExpense(); }
-  if(type==='guest')   { D.guests=D.guests.filter(r=>r.id!==id); renderGuests(); }
-  persist(); delTarget=null;
+  if(type==='income')  await deleteCloudDoc('income', id);
+  if(type==='expense') await deleteCloudDoc('expense', id);
+  if(type==='guest')   await deleteCloudDoc('guests', id);
+  delTarget=null;
   bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
   toast('ลบรายการสำเร็จ','bg-danger');
 });
+
 
 // ── TOAST ─────────────────────────────────────────────────────────────────────
 function toast(msg,bg='bg-success'){
@@ -1015,24 +1126,30 @@ function exportJSON(){
   toast('สำรองข้อมูลสำเร็จ','bg-primary');
 }
 
+
 function importJSON(ev){
   const file=ev.target.files[0]; if(!file) return;
   const reader=new FileReader();
-  reader.onload=e=>{
+  reader.onload=async e=>{
     try {
       const imp=JSON.parse(e.target.result);
       if(!imp.income||!imp.expense||!imp.guests){ toast('ไฟล์ข้อมูลไม่ถูกต้อง','bg-danger'); return; }
-      if(confirm('จะนำเข้าข้อมูลและแทนที่ข้อมูลปัจจุบัน ดำเนินการต่อไหม?')){ D=imp; persist(); updateHeader(); renderAll(); toast('นำเข้าข้อมูลสำเร็จ','bg-success'); }
+      if(confirm('จะนำเข้าข้อมูลและแทนที่ข้อมูลบนคลาวด์ทั้งหมด ดำเนินการต่อไหม?')){
+        await replaceAllCloudData(imp);
+        toast('นำเข้าข้อมูลสำเร็จ','bg-success');
+      }
     } catch(err){ toast('ไฟล์เสียหาย ไม่สามารถนำเข้าได้','bg-danger'); }
   };
   reader.readAsText(file); ev.target.value='';
 }
 
+
 // ── INIT ─────────────────────────────────────────────────────────────────────
 function renderAll(){ renderIncome(); renderExpense(); renderGuests(); updateSummary(); }
 
+
 function init(){
-  load(); updateHeader();
+  updateHeader();
   buildDatePicker('inc-date-wrap','inc');
   buildDatePicker('exp-date-wrap','exp');
   buildDatePicker('g-date-wrap','g');
@@ -1040,9 +1157,14 @@ function init(){
   setPickerToday('exp');
   setPickerToday('g');
   renderAll();
+
+  if(window.firebaseReady) subscribeRealtime();
+  else window.addEventListener('firebase-ready', subscribeRealtime, {once:true});
 }
 
+
 window.addEventListener('DOMContentLoaded',init);
+
 </script>
 </body>
 </html>
