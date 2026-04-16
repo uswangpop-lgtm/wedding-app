@@ -120,6 +120,64 @@ body { background:#FFF5F5; min-height:100vh; }
   </div>
 </div>
 
+<!-- ===== ADMIN LOGIN MODAL ===== -->
+<div class="modal fade" id="adminModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header" style="background:var(--red);color:white;">
+        <h5 class="modal-title"><i class="bi bi-shield-lock-fill"></i> <span id="adminModalTitle">เข้าสู่ระบบแอดมิน</span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-bold">อีเมล</label>
+          <input type="email" class="form-control form-control-sm" id="admin-email" placeholder="กรอกอีเมล">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold">รหัสผ่าน</label>
+          <input type="password" class="form-control form-control-sm" id="admin-password" placeholder="กรอกรหัสผ่าน">
+        </div>
+        <div id="admin-error" class="alert alert-danger small py-2 d-none mb-0"></div>
+      </div>
+      <div class="modal-footer flex-column gap-2 pt-2">
+        <button class="btn btn-add w-100" id="adminActionBtn" onclick="adminDoAction()">
+          <i class="bi bi-box-arrow-in-right"></i> <span id="adminActionText">เข้าสู่ระบบ</span>
+        </button>
+        <button class="btn btn-outline-secondary btn-sm w-100" onclick="toggleAdminMode()">
+          <span id="adminToggleText">สมัครสมาชิกแอดมิน</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== NOTE-ONLY EDIT MODAL ===== -->
+<div class="modal fade" id="noteEditModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1a6fa0;color:white;">
+        <h5 class="modal-title"><i class="bi bi-pencil-square"></i> แก้ไขหมายเหตุ</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info small py-2 mb-3">
+          <i class="bi bi-info-circle-fill"></i> ผู้ใช้ทั่วไปสามารถแก้ไขได้เฉพาะช่อง <strong>หมายเหตุ</strong> เท่านั้น
+        </div>
+        <label class="form-label small fw-bold">หมายเหตุ</label>
+        <textarea class="form-control form-control-sm" id="note-edit-value" rows="3" placeholder="พิมพ์หมายเหตุ..."></textarea>
+        <input type="hidden" id="note-edit-type">
+        <input type="hidden" id="note-edit-id">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNoteEdit()">
+          <i class="bi bi-check-lg"></i> บันทึกหมายเหตุ
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ===== DELETE CONFIRM MODAL ===== -->
 <div class="modal fade" id="deleteModal" tabindex="-1">
   <div class="modal-dialog modal-sm">
@@ -155,9 +213,15 @@ body { background:#FFF5F5; min-height:100vh; }
       <div class="wedding-names" id="header-names">💑 เจ้าบ่าว &amp; เจ้าสาว</div>
       <div class="wedding-sub" id="header-sub"></div>
     </div>
-    <button class="btn btn-sm btn-outline-light mt-1" onclick="openSettings()" title="ตั้งค่า">
-      <i class="bi bi-gear-fill"></i> ตั้งค่า
-    </button>
+    <div class="d-flex gap-2 align-items-center mt-1">
+      <button class="btn btn-sm" id="adminHeaderBtn" onclick="openAdminLogin()"
+        style="border:1px solid rgba(255,255,200,.6);color:rgba(255,255,200,.9);background:transparent;">
+        <i class="bi bi-shield-lock"></i> <span id="adminHeaderText">แอดมิน</span>
+      </button>
+      <button class="btn btn-sm btn-outline-light" onclick="openSettings()" title="ตั้งค่า">
+        <i class="bi bi-gear-fill"></i> ตั้งค่า
+      </button>
+    </div>
   </div>
 </div>
 
@@ -555,6 +619,10 @@ body { background:#FFF5F5; min-height:100vh; }
     getFirestore, collection, addDoc, onSnapshot, doc, setDoc, deleteDoc,
     getDocs, writeBatch
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import {
+    getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+    onAuthStateChanged, signOut
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyD8AX7headBDFI2xzJsx_F9UaQ0VgLy784",
@@ -570,6 +638,11 @@ body { background:#FFF5F5; min-height:100vh; }
 
   window.db = db;
   window.fb = { collection, addDoc, onSnapshot, doc, setDoc, deleteDoc, getDocs, writeBatch };
+
+  const auth = getAuth(app);
+  window.auth = auth;
+  window.fbAuth = { signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut };
+
   window.firebaseReady = true;
   window.dispatchEvent(new Event('firebase-ready'));
 </script>
@@ -581,6 +654,8 @@ body { background:#FFF5F5; min-height:100vh; }
 // ── DATA ──────────────────────────────────────────────────────────────────────
 let D = { settings:{groomName:'',brideName:'',weddingDate:'',venue:''}, income:[], expense:[], guests:[] };
 let delTarget = null;
+let isAdmin = false;
+let adminModalMode = 'login'; // 'login' | 'register'
 const EMPTY_SETTINGS = {groomName:'', brideName:'', weddingDate:'', venue:''};
 
 function load() {}
@@ -875,8 +950,11 @@ function renderIncome(){
     <td class="text-end money-green">${fmtMoney(r.amount)}</td>
     <td>${r.note||'-'}</td>
     <td class="no-print text-center">
-      <button class="btn-edit" onclick="editIncome('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
-      <button class="btn-delete" onclick="deleteIncome('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>
+      ${isAdmin
+        ? `<button class="btn-edit" onclick="editIncome('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
+           <button class="btn-delete" onclick="deleteIncome('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>`
+        : `<button class="btn-edit" onclick="openNoteEdit('income','${r.id}')" title="แก้ไขหมายเหตุ"><i class="bi bi-pencil-fill"></i></button>`
+      }
     </td></tr>`).join('');
 }
 
@@ -941,8 +1019,11 @@ function renderExpense(){
     <td class="text-end money-red">${fmtMoney(r.amount)}</td>
     <td>${r.note||'-'}</td>
     <td class="no-print text-center">
-      <button class="btn-edit" onclick="editExpense('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
-      <button class="btn-delete" onclick="deleteExpense('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>
+      ${isAdmin
+        ? `<button class="btn-edit" onclick="editExpense('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
+           <button class="btn-delete" onclick="deleteExpense('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>`
+        : `<button class="btn-edit" onclick="openNoteEdit('expense','${r.id}')" title="แก้ไขหมายเหตุ"><i class="bi bi-pencil-fill"></i></button>`
+      }
     </td></tr>`).join('');
 }
 
@@ -1002,8 +1083,11 @@ function renderGuests(){
     <td class="text-end money-purple">${r.envelope>0?fmtMoney(r.envelope):'-'}</td>
     <td>${r.note||'-'}</td>
     <td class="no-print text-center">
-      <button class="btn-edit" onclick="editGuest('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
-      <button class="btn-delete" onclick="deleteGuest('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>
+      ${isAdmin
+        ? `<button class="btn-edit" onclick="editGuest('${r.id}')" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>
+           <button class="btn-delete" onclick="deleteGuest('${r.id}')" title="ลบ"><i class="bi bi-trash-fill"></i></button>`
+        : `<button class="btn-edit" onclick="openNoteEdit('guest','${r.id}')" title="แก้ไขหมายเหตุ"><i class="bi bi-pencil-fill"></i></button>`
+      }
     </td></tr>`).join('');
 }
 
@@ -1129,6 +1213,7 @@ function exportJSON(){
 
 function importJSON(ev){
   const file=ev.target.files[0]; if(!file) return;
+  if(!isAdmin){ toast('เฉพาะแอดมินเท่านั้นที่สามารถนำเข้าข้อมูลได้','bg-warning'); ev.target.value=''; return; }
   const reader=new FileReader();
   reader.onload=async e=>{
     try {
@@ -1144,6 +1229,112 @@ function importJSON(ev){
 }
 
 
+// ── ADMIN AUTH ────────────────────────────────────────────────────────────────
+function openAdminLogin(){
+  if(isAdmin){
+    if(confirm('ออกจากระบบแอดมิน?')){
+      window.fbAuth.signOut(window.auth).then(()=>toast('ออกจากระบบแล้ว','bg-secondary'));
+    }
+    return;
+  }
+  adminModalMode='login';
+  document.getElementById('adminModalTitle').textContent='เข้าสู่ระบบแอดมิน';
+  document.getElementById('adminToggleText').textContent='สมัครสมาชิกแอดมิน';
+  document.getElementById('adminActionText').textContent='เข้าสู่ระบบ';
+  document.getElementById('admin-email').value='';
+  document.getElementById('admin-password').value='';
+  document.getElementById('admin-error').classList.add('d-none');
+  new bootstrap.Modal(document.getElementById('adminModal')).show();
+}
+
+function toggleAdminMode(){
+  if(adminModalMode==='login'){
+    adminModalMode='register';
+    document.getElementById('adminModalTitle').textContent='สมัครสมาชิกแอดมิน';
+    document.getElementById('adminToggleText').textContent='มีบัญชีแล้ว? เข้าสู่ระบบ';
+    document.getElementById('adminActionText').textContent='สมัครสมาชิก';
+  } else {
+    adminModalMode='login';
+    document.getElementById('adminModalTitle').textContent='เข้าสู่ระบบแอดมิน';
+    document.getElementById('adminToggleText').textContent='สมัครสมาชิกแอดมิน';
+    document.getElementById('adminActionText').textContent='เข้าสู่ระบบ';
+  }
+  document.getElementById('admin-error').classList.add('d-none');
+}
+
+async function adminDoAction(){
+  const email=document.getElementById('admin-email').value.trim();
+  const pwd=document.getElementById('admin-password').value;
+  const errEl=document.getElementById('admin-error');
+  errEl.classList.add('d-none');
+  if(!email||!pwd){ errEl.textContent='กรุณากรอกอีเมลและรหัสผ่าน'; errEl.classList.remove('d-none'); return; }
+  try {
+    if(adminModalMode==='login'){
+      await window.fbAuth.signInWithEmailAndPassword(window.auth,email,pwd);
+    } else {
+      await window.fbAuth.createUserWithEmailAndPassword(window.auth,email,pwd);
+    }
+    bootstrap.Modal.getInstance(document.getElementById('adminModal')).hide();
+    toast(adminModalMode==='login'?'เข้าสู่ระบบแอดมินสำเร็จ 👑':'สมัครสมาชิกแอดมินสำเร็จ 👑','bg-success');
+  } catch(err){
+    let msg='เกิดข้อผิดพลาด กรุณาลองใหม่';
+    const c=err.code||'';
+    if(c==='auth/wrong-password'||c==='auth/invalid-credential') msg='อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+    else if(c==='auth/user-not-found') msg='ไม่พบบัญชีผู้ใช้นี้';
+    else if(c==='auth/email-already-in-use') msg='อีเมลนี้ถูกใช้งานแล้ว';
+    else if(c==='auth/weak-password') msg='รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
+    else if(c==='auth/invalid-email') msg='รูปแบบอีเมลไม่ถูกต้อง';
+    errEl.textContent=msg;
+    errEl.classList.remove('d-none');
+  }
+}
+
+function updateAuthUI(){
+  const btn=document.getElementById('adminHeaderBtn');
+  const txt=document.getElementById('adminHeaderText');
+  if(!btn) return;
+  if(isAdmin){
+    btn.style.background='rgba(255,215,0,.15)';
+    btn.style.borderColor='#FFD700';
+    btn.style.color='#FFD700';
+    txt.innerHTML='<i class="bi bi-shield-fill-check"></i> 👑 แอดมิน';
+  } else {
+    btn.style.background='transparent';
+    btn.style.borderColor='rgba(255,255,200,.6)';
+    btn.style.color='rgba(255,255,200,.9)';
+    txt.innerHTML='แอดมิน';
+  }
+  renderAll();
+}
+
+// ── NOTE-ONLY EDIT (ผู้ใช้ทั่วไป) ────────────────────────────────────────────
+function openNoteEdit(type,id){
+  let rec;
+  if(type==='income') rec=D.income.find(x=>x.id===id);
+  else if(type==='expense') rec=D.expense.find(x=>x.id===id);
+  else if(type==='guest') rec=D.guests.find(x=>x.id===id);
+  if(!rec) return;
+  document.getElementById('note-edit-type').value=type;
+  document.getElementById('note-edit-id').value=id;
+  document.getElementById('note-edit-value').value=rec.note||'';
+  new bootstrap.Modal(document.getElementById('noteEditModal')).show();
+}
+
+async function saveNoteEdit(){
+  const type=document.getElementById('note-edit-type').value;
+  const id=document.getElementById('note-edit-id').value;
+  const note=document.getElementById('note-edit-value').value.trim();
+  let rec, collName;
+  if(type==='income'){ rec=D.income.find(x=>x.id===id); collName='income'; }
+  else if(type==='expense'){ rec=D.expense.find(x=>x.id===id); collName='expense'; }
+  else if(type==='guest'){ rec=D.guests.find(x=>x.id===id); collName='guests'; }
+  if(!rec) return;
+  const updated={...rec,note}; delete updated.id;
+  await fb.setDoc(fb.doc(db,collName,id),updated);
+  bootstrap.Modal.getInstance(document.getElementById('noteEditModal')).hide();
+  toast('บันทึกหมายเหตุสำเร็จ','bg-success');
+}
+
 // ── INIT ─────────────────────────────────────────────────────────────────────
 function renderAll(){ renderIncome(); renderExpense(); renderGuests(); updateSummary(); }
 
@@ -1158,8 +1349,14 @@ function init(){
   setPickerToday('g');
   renderAll();
 
-  if(window.firebaseReady) subscribeRealtime();
-  else window.addEventListener('firebase-ready', subscribeRealtime, {once:true});
+  function setupAuth(){
+    window.fbAuth.onAuthStateChanged(window.auth,(user)=>{
+      isAdmin=!!user;
+      updateAuthUI();
+    });
+  }
+  if(window.firebaseReady){ subscribeRealtime(); setupAuth(); }
+  else window.addEventListener('firebase-ready',()=>{ subscribeRealtime(); setupAuth(); },{once:true});
 }
 
 
